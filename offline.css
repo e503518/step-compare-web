@@ -1,0 +1,18 @@
+#offline-status {
+  flex: none;
+  background: #eef1f4;
+  color: #33475c;
+  padding: 8px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#offline-status[data-state="ready"] {
+  background: #e7f4ec;
+  color: #185c35;
+}
+
+#offline-status[data-state="error"] {
+  background: #fff0dc;
+  color: #754700;
+}

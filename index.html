@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEP 幾何比對</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  background: #ffffff; color: #222;
+  display: flex; flex-direction: column;
+}
+#top {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  padding: 14px 16px 0; height: 46%; min-height: 320px;
+}
+#bottom {
+  flex: 1; display: flex; flex-direction: column;
+  padding: 14px 16px 16px; min-height: 260px;
+}
+.panel { display: flex; flex-direction: column; min-height: 0; }
+.label {
+  background: #d0d0d0; padding: 6px 10px; font-size: 14px;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  white-space: nowrap; overflow: hidden;
+}
+.label .name { overflow: hidden; text-overflow: ellipsis; }
+.btn {
+  background: #fff; border: 1px solid #888; border-radius: 3px;
+  padding: 2px 8px; font-size: 12px; cursor: pointer; flex-shrink: 0;
+}
+.btn:hover { background: #f0f0f0; }
+.view {
+  flex: 1; position: relative; min-height: 200px;
+  background: #eef1f4; border: 1px solid #9aa8b4; overflow: hidden;
+  touch-action: none; user-select: none;
+}
+.view canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+.view canvas:active { cursor: grabbing; }
+.view.drop-over { outline: 3px dashed #ff8c00; outline-offset: -3px; }
+.hint {
+  position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #456;
+  pointer-events: none; background: rgba(255,255,255,0.7); padding: 1px 6px; border-radius: 3px;
+}
+.empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #678; font-size: 15px; pointer-events: none;
+}
+#legend { font-size: 13px; margin: 6px 0; display: flex; gap: 16px; align-items: center; }
+.sw { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: middle; border: 1px solid #555; }
+#status {
+  font-size: 13px; padding: 6px 16px; background: #f3f3f3; border-top: 1px solid #ccc;
+  white-space: pre-wrap;
+}
+#status.err { background: #fde6e6; color: #a00; }
+/* 選擇檔案：用透明 input 覆蓋在按鈕上，iOS Safari 較可靠 */
+label.btn { position: relative; overflow: hidden; }
+.fileinp { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+/* 手機版面：上下堆疊，按鈕與字體加大方便觸控 */
+@media (max-width: 720px) {
+  html, body { height: auto; }
+  body { min-height: 100vh; min-height: 100dvh; }
+  #top { grid-template-columns: 1fr; height: auto; gap: 12px; padding: 8px 8px 0; }
+  #top .panel { height: 42vh; min-height: 240px; }
+  #bottom { height: 62vh; min-height: 320px; padding: 8px 8px 12px; }
+  .label { font-size: 15px; padding: 8px 10px; }
+  .btn { font-size: 15px; padding: 8px 14px; }
+  #legend { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; }
+  #status { font-size: 14px; }
+  .hint { font-size: 13px; }
+}
+</style>
+<meta name="theme-color" content="#eef1f4">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./offline.css">
+</head>
+<body>
+<div id="offline-status" role="status">正在檢查離線檔案…</div>
+
+<div id="top">
+  <div class="panel">
+    <div class="label">
+      <span class="name" id="nameA">Window A：請拖入或選擇 STEP 檔</span>
+      <label class="btn">選擇檔案<input type="file" accept=".step,.stp,.STEP,.STP,application/octet-stream" class="fileinp" id="fileA"></label>
+    </div>
+    <div class="view" id="viewA"><div class="empty" id="emptyA">拖曳 STEP 檔到此處</div><div class="hint">單指旋轉 · 雙指/滾輪縮放 · 雙擊重設</div></div>
+  </div>
+  <div class="panel">
+    <div class="label">
+      <span class="name" id="nameB">Window B：請拖入或選擇 STEP 檔</span>
+      <label class="btn">選擇檔案<input type="file" accept=".step,.stp,.STEP,.STP,application/octet-stream" class="fileinp" id="fileB"></label>
+    </div>
+    <div class="view" id="viewB"><div class="empty" id="emptyB">拖曳 STEP 檔到此處</div><div class="hint">單指旋轉 · 雙指/滾輪縮放 · 雙擊重設</div></div>
+  </div>
+</div>
+
+<div id="bottom">
+  <div class="label"><span class="name">Window C：差異比對（以 A 為基礎）</span></div>
+  <div id="legend">
+    <span><span class="sw" style="background:#2ca02c"></span>綠：B 相較 A 增加的體積（B − A）</span>
+    <span><span class="sw" style="background:#d62728"></span>紅：B 相較 A 減少的體積（A − B）</span>
+    <span><span class="sw" style="background:#9aa0a6;opacity:.5"></span>灰（半透明）：A 與 B 共同部分</span>
+  </div>
+  <div class="view" id="viewC"><div class="empty" id="emptyC">A 與 B 都載入後顯示差異</div><div class="hint">單指旋轉 · 雙指/滾輪縮放 · 雙擊重設</div></div>
+</div>
+
+<div id="status">載入 OpenCascade (WASM) 中，首次約需數十秒…</div>
+
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
